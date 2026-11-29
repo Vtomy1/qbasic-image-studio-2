@@ -39,6 +39,8 @@ interface ImageControlsProps {
   onChangeBaseFilename: (name: string) => void;
   onBatchFilesSelected: (files: FileList) => void;
   onOpenBatchModal: () => void;
+  isPaletteModified: boolean;
+  onOpenPaletteEditor: () => void;
 }
 
 export const ImageControls: React.FC<ImageControlsProps> = ({
@@ -58,6 +60,8 @@ export const ImageControls: React.FC<ImageControlsProps> = ({
   onChangeBaseFilename,
   onBatchFilesSelected,
   onOpenBatchModal,
+  isPaletteModified,
+  onOpenPaletteEditor,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -229,9 +233,24 @@ export const ImageControls: React.FC<ImageControlsProps> = ({
 
         {/* Color Palette */}
         <div>
-          <label className="text-xs font-mono font-bold text-slate-400 uppercase tracking-wider block mb-1.5">
-            Color Palette Preset
-          </label>
+          <div className="flex items-center justify-between mb-1.5">
+            <label className="text-xs font-mono font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+              <span>Color Palette Preset</span>
+              {isPaletteModified && (
+                <span className="text-[10px] px-1 py-0.2 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 normal-case font-semibold">
+                  Edited
+                </span>
+              )}
+            </label>
+            <button
+              onClick={onOpenPaletteEditor}
+              className="text-[11px] font-mono text-blue-400 hover:text-amber-300 flex items-center gap-1 transition-colors"
+              title="Open Palette Editor to customize individual color indices"
+            >
+              <Palette className="w-3 h-3" />
+              <span>Edit Palette</span>
+            </button>
+          </div>
           <div className="relative">
             <select
               value={selectedPalettePreset.id}

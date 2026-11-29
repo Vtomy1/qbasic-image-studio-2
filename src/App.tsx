@@ -27,6 +27,7 @@ import { DownloadToolbar } from './components/DownloadToolbar';
 import { CrtSimulator } from './components/CrtSimulator';
 import { SpecsModal } from './components/SpecsModal';
 import { BatchModal } from './components/BatchModal';
+import { PaletteEditorModal } from './components/PaletteEditorModal';
 import { BatchItem, sanitizeDosBaseName } from './utils/batchProcessor';
 
 export default function App() {
@@ -61,10 +62,13 @@ export default function App() {
   const [ditherResult, setDitherResult] = useState<DitherResult | null>(null);
   const [bsavePkg, setBsavePkg] = useState<BsavePackage | null>(null);
 
-  // 6. Modals & Batch Queue
+  // 6. Modals, Custom Palette & Batch Queue
   const [isCrtModalOpen, setIsCrtModalOpen] = useState<boolean>(false);
   const [isSpecsModalOpen, setIsSpecsModalOpen] = useState<boolean>(false);
   const [isBatchModalOpen, setIsBatchModalOpen] = useState<boolean>(false);
+  const [isPaletteEditorOpen, setIsPaletteEditorOpen] = useState<boolean>(false);
+  const [paletteEditorInitialIndex, setPaletteEditorInitialIndex] = useState<number>(0);
+  const [editedPaletteColors, setEditedPaletteColors] = useState<RgbColor[] | null>(null);
   const [batchItems, setBatchItems] = useState<BatchItem[]>([]);
 
   // Initialize with Synthwave sample image on mount
@@ -87,6 +91,7 @@ export default function App() {
     // Pick first matching palette
     const defaultPalette = PALETTE_PRESETS.find((p) => p.bitDepth === bitDepth) || PALETTE_PRESETS[0];
     setSelectedPalettePreset(defaultPalette);
+    setEditedPaletteColors(null);
   };
 
   // Handle screen mode selection
@@ -96,11 +101,12 @@ export default function App() {
       setSelectedBitDepth(mode.bitDepth);
       const defaultPalette = PALETTE_PRESETS.find((p) => p.bitDepth === mode.bitDepth) || PALETTE_PRESETS[0];
       setSelectedPalettePreset(defaultPalette);
+      setEditedPaletteColors(null);
     }
   };
 
-  // Determine active palette colors
-  const activePaletteColors = useMemo((): RgbColor[] => {
+  // Base preset palette colors (before manual per-index edits)
+  const basePaletteColors = useMemo((): RgbColor[] => {
     if (selectedPalettePreset.id === '8bit_custom_optimized' && sourceCanvas) {
       // Generate adaptive palette based on adjusted source image
       const tempCanvas = document.createElement('canvas');
@@ -114,6 +120,11 @@ export default function App() {
     }
     return selectedPalettePreset.colors;
   }, [selectedPalettePreset, sourceCanvas, adjustments]);
+
+  // Active palette colors (uses manual overrides if present)
+  const activePaletteColors = useMemo((): RgbColor[] => {
+    return editedPaletteColors ?? basePaletteColors;
+  }, [editedPaletteColors, basePaletteColors]);
 
   // Main processing pipeline
   useEffect(() => {
@@ -169,7 +180,7 @@ export default function App() {
           : it
       );
     });
-  }, [selectedScreenMode, selectedPalettePreset, ditherType, adjustments]);
+  }, [selectedScreenMode, selectedPalettePreset, editedPaletteColors, ditherType, adjustments]);
 
   const handleAddBatchFiles = useCallback((files: FileList | File[]) => {
     const fileArray = Array.from(files).filter((f) => f.type.startsWith('image/'));
@@ -213,7 +224,14 @@ export default function App() {
     });
   }, []);
 
-  const isCustomPalette = selectedPalettePreset.id === '8bit_custom_optimized';
+  const isPaletteModified = editedPaletteColors !== null;
+  const isCustomPalette =
+    selectedPalettePreset.id === '8bit_custom_optimized' || isPaletteModified;
+
+  const openPaletteEditor = (initialIdx = 0) => {
+    setPaletteEditorInitialIndex(initialIdx);
+    setIsPaletteEditorOpen(true);
+  };
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
@@ -261,7 +279,10 @@ export default function App() {
               selectedScreenMode={selectedScreenMode}
               onSelectScreenMode={handleSelectScreenMode}
               selectedPalettePreset={selectedPalettePreset}
-              onSelectPalettePreset={setSelectedPalettePreset}
+              onSelectPalettePreset={(preset) => {
+                setSelectedPalettePreset(preset);
+                setEditedPaletteColors(null);
+              }}
               ditherType={ditherType}
               onChangeDitherType={setDitherType}
               adjustments={adjustments}
@@ -275,6 +296,8 @@ export default function App() {
                 setIsBatchModalOpen(true);
               }}
               onOpenBatchModal={() => setIsBatchModalOpen(true)}
+              isPaletteModified={isPaletteModified}
+              onOpenPaletteEditor={() => openPaletteEditor(0)}
             />
 
             {/* 7-Byte Header & Hex Inspector */}
@@ -298,6 +321,8 @@ export default function App() {
               screenMode={selectedScreenMode}
               correctAspectRatio={adjustments.correctAspectRatio}
               onToggleAspectRatio={handleToggleAspectRatio}
+              isPaletteModified={isPaletteModified}
+              onOpenPaletteEditor={openPaletteEditor}
             />
 
             {/* Export & Download Bar */}
@@ -353,8 +378,23 @@ export default function App() {
         }}
         screenMode={selectedScreenMode}
         palettePreset={selectedPalettePreset}
+        customPaletteOverride={editedPaletteColors}
         ditherType={ditherType}
         adjustments={adjustments}
+      />
+
+      {/* Palette Editor Modal */}
+      <PaletteEditorModal
+        isOpen={isPaletteEditorOpen}
+        onClose={() => setIsPaletteEditorOpen(false)}
+        palette={activePaletteColors}
+        basePalette={basePaletteColors}
+        palettePreset={selectedPalettePreset}
+        screenMode={selectedScreenMode}
+        indexedPixels={ditherResult?.indexedPixels || null}
+        initialSelectedIndex={paletteEditorInitialIndex}
+        onApplyPalette={(newPalette) => setEditedPaletteColors(newPalette)}
+        onResetToPreset={() => setEditedPaletteColors(null)}
       />
 
       {/* Retro Status Footer */}

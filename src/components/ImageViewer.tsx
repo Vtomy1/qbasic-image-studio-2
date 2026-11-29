@@ -10,6 +10,7 @@ import {
   Grid,
   Sparkles,
   Info,
+  Palette,
 } from 'lucide-react';
 
 interface ImageViewerProps {
@@ -20,6 +21,8 @@ interface ImageViewerProps {
   screenMode: ScreenModeDef;
   correctAspectRatio: boolean;
   onToggleAspectRatio: () => void;
+  isPaletteModified?: boolean;
+  onOpenPaletteEditor?: (initialIndex?: number) => void;
 }
 
 export const ImageViewer: React.FC<ImageViewerProps> = ({
@@ -30,6 +33,8 @@ export const ImageViewer: React.FC<ImageViewerProps> = ({
   screenMode,
   correctAspectRatio,
   onToggleAspectRatio,
+  isPaletteModified = false,
+  onOpenPaletteEditor,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [zoom, setZoom] = useState<number>(2);
@@ -270,22 +275,39 @@ export const ImageViewer: React.FC<ImageViewerProps> = ({
 
       {/* Palette Color Swatches Bar */}
       <div className="px-4 py-3 bg-slate-950 border-t border-slate-800">
-        <div className="flex items-center justify-between mb-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
           <div className="flex items-center space-x-2 text-xs font-mono">
             <span className="text-slate-400">Active Palette:</span>
             <span className="text-white font-bold">{palette.length} Colors</span>
-            <span className="text-slate-500">
+            {isPaletteModified && (
+              <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px]">
+                Custom Edited
+              </span>
+            )}
+            <span className="text-slate-500 hidden sm:inline">
               ({screenMode.bitDepth} • {screenMode.name})
             </span>
           </div>
-          {hoveredColor && (
-            <div className="text-xs font-mono text-amber-300 flex items-center space-x-2">
-              <span>{hoveredColor.name || `RGB(${hoveredColor.r}, ${hoveredColor.g}, ${hoveredColor.b})`}</span>
-              <span className="text-slate-400">
-                • {colorCounts.get(hoveredColor.qbasicIndex ?? -1)?.toLocaleString() || 0} px
-              </span>
-            </div>
-          )}
+          <div className="flex items-center space-x-3">
+            {hoveredColor && (
+              <div className="text-xs font-mono text-amber-300 flex items-center space-x-2">
+                <span>{hoveredColor.name || `RGB(${hoveredColor.r}, ${hoveredColor.g}, ${hoveredColor.b})`}</span>
+                <span className="text-slate-400">
+                  • {colorCounts.get(hoveredColor.qbasicIndex ?? -1)?.toLocaleString() || 0} px
+                </span>
+              </div>
+            )}
+            {onOpenPaletteEditor && (
+              <button
+                onClick={() => onOpenPaletteEditor(0)}
+                className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-blue-300 hover:text-amber-300 border border-slate-700 text-[11px] font-mono flex items-center gap-1 transition-colors"
+                title="Customize individual color indices in Palette Editor"
+              >
+                <Palette className="w-3 h-3" />
+                <span>Edit Palette</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Scrollable Color Grid */}
@@ -300,13 +322,14 @@ export const ImageViewer: React.FC<ImageViewerProps> = ({
             return (
               <div
                 key={idx}
+                onClick={() => onOpenPaletteEditor?.(idx)}
                 onMouseEnter={() => setHoveredColor(c)}
                 onMouseLeave={() => setHoveredColor(null)}
                 className={`relative group w-5 h-5 rounded cursor-pointer transition-transform hover:scale-125 hover:z-20 border ${
                   isUsed ? 'border-slate-600' : 'border-slate-800 opacity-40'
                 }`}
                 style={{ backgroundColor: hex }}
-                title={`${c.name || `Color ${idx}`}: RGB(${c.r},${c.g},${c.b}) - Used: ${count.toLocaleString()} px`}
+                title={`#${idx} ${c.name || ''}: RGB(${c.r},${c.g},${c.b}) - Used: ${count.toLocaleString()} px (Click to edit)`}
               >
                 {!isUsed && (
                   <span className="absolute inset-0 flex items-center justify-center text-[8px] text-red-400/60 font-mono">

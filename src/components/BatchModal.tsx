@@ -3,6 +3,7 @@ import {
   DitherType,
   ImageAdjustments,
   PalettePreset,
+  RgbColor,
   ScreenModeDef,
 } from '../types/qbasic';
 import {
@@ -39,6 +40,7 @@ interface BatchModalProps {
   onInspectInEditor: (canvas: HTMLCanvasElement, dosName: string) => void;
   screenMode: ScreenModeDef;
   palettePreset: PalettePreset;
+  customPaletteOverride?: RgbColor[] | null;
   ditherType: DitherType;
   adjustments: ImageAdjustments;
 }
@@ -54,6 +56,7 @@ export const BatchModal: React.FC<BatchModalProps> = ({
   onInspectInEditor,
   screenMode,
   palettePreset,
+  customPaletteOverride,
   ditherType,
   adjustments,
 }) => {
@@ -137,7 +140,8 @@ export const BatchModal: React.FC<BatchModalProps> = ({
           screenMode,
           palettePreset,
           ditherType,
-          adjustments
+          adjustments,
+          customPaletteOverride
         );
 
         const patch: Partial<BatchItem> = {
@@ -181,7 +185,8 @@ export const BatchModal: React.FC<BatchModalProps> = ({
         palettePreset,
         ditherType,
         adjustments,
-        exportOptions
+        exportOptions,
+        Boolean(customPaletteOverride)
       );
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -240,6 +245,7 @@ export const BatchModal: React.FC<BatchModalProps> = ({
             </span>
             <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
               {palettePreset.name.split('(')[0].trim()}
+              {customPaletteOverride ? ' (Edited)' : ''}
             </span>
             <span className="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
               {ditherType.replace('_', ' ')} ({adjustments.ditherStrength}%)

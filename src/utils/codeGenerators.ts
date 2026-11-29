@@ -78,7 +78,21 @@ END
     return code;
   }
 
+function buildVgaPaletteStatementBlock(palette: RgbColor[], count: number): string {
+  let block = `' Set Custom Palette Definitions (6-bit RGB packed: B*65536 + G*256 + R)\n`;
+  for (let i = 0; i < count; i++) {
+    const c = palette[i] || { r: 0, g: 0, b: 0 };
+    const r = Math.floor((c.r / 255) * 63);
+    const g = Math.floor((c.g / 255) * 63);
+    const b = Math.floor((c.b / 255) * 63);
+    const packed = b * 65536 + g * 256 + r;
+    block += `PALETTE ${i}, ${packed}& ' #${i}: RGB(${c.r}, ${c.g}, ${c.b})\n`;
+  }
+  return block + '\n';
+}
+
   if (modeId === 'screen1') {
+    const customPal = isCustomPalette ? buildVgaPaletteStatementBlock(palette, 4) : '';
     return `' =====================================================================
 ' QBASIC / QUICKBASIC CGA SCREEN 1 BLOAD LOADER
 ' Target: CGA 320x200 4 Colors (Interlaced video memory at &HB800)
@@ -91,7 +105,7 @@ CLS
 ' Color 0, 1 = Black background, Palette 1 (Cyan/Magenta/White)
 SCREEN 1
 COLOR 0, 1
-
+${customPal}
 ' Point segment to CGA Video RAM (&HB800)
 ' CGA interlaced memory contains Bank 0 (even lines) at offset 0
 ' and Bank 1 (odd lines) at offset &H2000 (8192 bytes)
@@ -111,6 +125,7 @@ END
   }
 
   if (modeId === 'screen11') {
+    const customPal = isCustomPalette ? buildVgaPaletteStatementBlock(palette, 2) : '';
     return `' =====================================================================
 ' QBASIC / QUICKBASIC SCREEN 11 BLOAD LOADER
 ' Target: VGA 640x480 2 Colors (Monochrome at &HA000, 38,400 bytes)
@@ -121,7 +136,7 @@ CLS
 
 ' 640x480 2-color mode
 SCREEN 11
-
+${customPal}
 ' Point segment to VGA Video RAM (&HA000)
 DEF SEG = &HA000
 
@@ -138,6 +153,7 @@ END
   }
 
   if (modeId === 'screen2') {
+    const customPal = isCustomPalette ? buildVgaPaletteStatementBlock(palette, 2) : '';
     return `' =====================================================================
 ' QBASIC / QUICKBASIC SCREEN 2 BLOAD LOADER
 ' Target: CGA 640x200 Monochrome Interlaced (&HB800, 16,192 bytes)
@@ -148,7 +164,7 @@ CLS
 
 ' CGA 640x200 2-color mode
 SCREEN 2
-
+${customPal}
 ' CGA video buffer segment
 DEF SEG = &HB800
 
@@ -165,6 +181,7 @@ END
   }
 
   if (modeId === 'screen7') {
+    const customPal = isCustomPalette ? buildVgaPaletteStatementBlock(palette, 16) : '';
     return `' =====================================================================
 ' QBASIC / QUICKBASIC SCREEN 7 EGA/VGA 16-COLOR PLANAR BLOAD LOADER
 ' Target: 320x200 16 Colors (4 Bitplanes of 8,000 bytes each)
@@ -173,7 +190,7 @@ END
 DEFINT A-Z
 CLS
 SCREEN 7
-
+${customPal}
 ' SCREEN 7 uses 4 hardware bitplanes:
 ' Plane 0 = Blue, Plane 1 = Green, Plane 2 = Red, Plane 3 = Intensity
 ' To load planar memory, we read 8000 bytes per plane while setting
@@ -211,6 +228,7 @@ END
   }
 
   if (modeId === 'screen12') {
+    const customPal = isCustomPalette ? buildVgaPaletteStatementBlock(palette, 16) : '';
     return `' =====================================================================
 ' QBASIC / QUICKBASIC SCREEN 12 VGA 16-COLOR PLANAR BLOAD LOADER
 ' Target: 640x480 16 Colors (4 Bitplanes of 38,400 bytes each)
@@ -219,7 +237,7 @@ END
 DEFINT A-Z
 CLS
 SCREEN 12
-
+${customPal}
 OPEN "${bsvFile}" FOR BINARY AS #1
 SEEK #1, 8 ' Skip 7-byte BSAVE header
 
@@ -250,7 +268,7 @@ END
   }
 
   // qb_array: QBasic Array format
-  return `' =====================================================================
+  let arrayCode = `' =====================================================================
 ' QBASIC / QUICKBASIC PUT/GET ARRAY BLOAD LOADER
 ' Target: BLOAD into Integer Array and render with PUT
 ' =====================================================================
@@ -259,7 +277,22 @@ DEFINT A-Z
 CLS
 SCREEN 13
 
-' Array size: 4 bytes header + 64,000 bytes = 64,004 bytes
+`;
+
+  if (isCustomPalette) {
+    arrayCode += `' Set Custom VGA Palette (OUT &H3C8)
+OUT &H3C8, 0
+FOR c = 0 TO 255
+    READ r, g, b
+    OUT &H3C9, r
+    OUT &H3C9, g
+    OUT &H3C9, b
+NEXT c
+
+`;
+  }
+
+  arrayCode += `' Array size: 4 bytes header + 64,000 bytes = 64,004 bytes
 ' In QBasic, each INTEGER (%) is 2 bytes. 64004 / 2 = 32002 elements.
 DIM img%(32002)
 
@@ -279,6 +312,23 @@ DO: LOOP WHILE INKEY$ = ""
 SCREEN 0: WIDTH 80: CLS
 END
 `;
+
+  if (isCustomPalette) {
+    arrayCode += `\n' --- CUSTOM PALETTE RGB DATA (0-63 each) ---\n`;
+    for (let i = 0; i < 256; i += 8) {
+      const row = [];
+      for (let j = 0; j < 8 && i + j < 256; j++) {
+        const c = palette[i + j] || { r: 0, g: 0, b: 0 };
+        const r = Math.floor((c.r / 255) * 63);
+        const g = Math.floor((c.g / 255) * 63);
+        const b = Math.floor((c.b / 255) * 63);
+        row.push(`${r},${g},${b}`);
+      }
+      arrayCode += `DATA ${row.join(', ')}\n`;
+    }
+  }
+
+  return arrayCode;
 }
 
 export function generateQBasicSaverCode(

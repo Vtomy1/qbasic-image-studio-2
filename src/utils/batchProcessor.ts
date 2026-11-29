@@ -114,7 +114,8 @@ export async function processSingleBatchItem(
   screenMode: ScreenModeDef,
   palettePreset: PalettePreset,
   ditherType: DitherType,
-  adjustments: ImageAdjustments
+  adjustments: ImageAdjustments,
+  customPaletteOverride?: RgbColor[] | null
 ): Promise<{
   bsavePkg: BsavePackage;
   paletteUsed: RgbColor[];
@@ -124,8 +125,8 @@ export async function processSingleBatchItem(
 }> {
   const sourceCanvas = await loadImageFileToCanvas(item.file);
 
-  let activePalette: RgbColor[] = palettePreset.colors;
-  if (palettePreset.id === '8bit_custom_optimized') {
+  let activePalette: RgbColor[] = customPaletteOverride ?? palettePreset.colors;
+  if (!customPaletteOverride && palettePreset.id === '8bit_custom_optimized') {
     const tempCanvas = document.createElement('canvas');
     tempCanvas.width = 160;
     tempCanvas.height = 100;
@@ -306,11 +307,12 @@ export async function buildBatchZipBundle(
   palettePreset: PalettePreset,
   ditherType: DitherType,
   adjustments: ImageAdjustments,
-  options: BatchExportOptions
+  options: BatchExportOptions,
+  isPaletteModified = false
 ): Promise<Blob> {
   const zip = new JSZip();
   const doneItems = items.filter((item) => item.status === 'done' && item.bsavePkg);
-  const isCustomPalette = palettePreset.id === '8bit_custom_optimized';
+  const isCustomPalette = palettePreset.id === '8bit_custom_optimized' || isPaletteModified;
 
   const manifestLines: string[] = [];
 
