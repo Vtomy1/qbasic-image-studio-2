@@ -14,7 +14,8 @@ import {
   extractAdaptive256Palette,
 } from './utils/palettes';
 import { SAMPLE_IMAGES, SampleImage } from './utils/sampleImages';
-import { processDithering, DitherResult } from './utils/dithering';
+import { applyAdjustments, processDithering, DitherResult } from './utils/dithering';
+import { applyAdjustmentsToImageData } from './utils/colorFilters';
 import { encodeBsave, BsavePackage } from './utils/bsave';
 
 import { Header } from './components/Header';
@@ -47,6 +48,7 @@ export default function App() {
     gamma: 1.0,
     saturation: 100,
     invert: false,
+    colorFilter: 'none',
     ditherStrength: 100,
     aspectMode: 'fit',
     correctAspectRatio: true,
@@ -100,17 +102,18 @@ export default function App() {
   // Determine active palette colors
   const activePaletteColors = useMemo((): RgbColor[] => {
     if (selectedPalettePreset.id === '8bit_custom_optimized' && sourceCanvas) {
-      // Generate adaptive palette based on source image
+      // Generate adaptive palette based on adjusted source image
       const tempCanvas = document.createElement('canvas');
       tempCanvas.width = 160;
       tempCanvas.height = 100;
       const ctx = tempCanvas.getContext('2d')!;
       ctx.drawImage(sourceCanvas, 0, 0, 160, 100);
       const imgData = ctx.getImageData(0, 0, 160, 100);
+      applyAdjustmentsToImageData(imgData, (r, g, b) => applyAdjustments(r, g, b, adjustments));
       return extractAdaptive256Palette(imgData);
     }
     return selectedPalettePreset.colors;
-  }, [selectedPalettePreset, sourceCanvas]);
+  }, [selectedPalettePreset, sourceCanvas, adjustments]);
 
   // Main processing pipeline
   useEffect(() => {

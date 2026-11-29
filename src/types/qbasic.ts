@@ -63,12 +63,36 @@ export interface BsaveHeaderInfo {
   lengthHex: string;
 }
 
+export type ColorFilterId =
+  | 'none'
+  | 'vintage_sepia'
+  | 'kodachrome'
+  | 'polaroid'
+  | 'technicolor'
+  | 'cross_process'
+  | 'vhs_warm'
+  | 'mono_bw'
+  | 'mono_noir'
+  | 'mono_red_filter'
+  | 'mono_cyanotype'
+  | 'mono_amber_crt'
+  | 'mono_green_crt';
+
+export interface ColorFilterPreset {
+  id: ColorFilterId;
+  name: string;
+  category: 'none' | 'retro_film' | 'monochrome';
+  description: string;
+  swatch: [string, string];
+}
+
 export interface ImageAdjustments {
   brightness: number; // -100 to 100
   contrast: number;   // -100 to 100
   gamma: number;      // 0.2 to 3.0
   saturation: number; // 0 to 200
   invert: boolean;
+  colorFilter: ColorFilterId;
   ditherStrength: number; // 0 to 150
   aspectMode: 'fit' | 'fill' | 'stretch';
   correctAspectRatio: boolean; // 4:3 CRT pixel aspect correction

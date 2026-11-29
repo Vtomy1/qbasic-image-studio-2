@@ -12,6 +12,7 @@ import {
   loadImageFileToCanvas,
   processSingleBatchItem,
 } from '../utils/batchProcessor';
+import { COLOR_FILTER_PRESETS } from '../utils/colorFilters';
 import {
   Archive,
   CheckCircle2,
@@ -246,6 +247,13 @@ export const BatchModal: React.FC<BatchModalProps> = ({
             <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
               Scale: {adjustments.aspectMode}
             </span>
+            {adjustments.colorFilter !== 'none' && (
+              <span className="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                Filter:{' '}
+                {COLOR_FILTER_PRESETS.find((f) => f.id === adjustments.colorFilter)?.name ||
+                  adjustments.colorFilter}
+              </span>
+            )}
           </div>
           <span className="text-[11px] text-slate-500">
             Close anytime to adjust settings in main editor

@@ -8,6 +8,7 @@ import {
 } from '../types/qbasic';
 import { SCREEN_MODES } from '../utils/screenModes';
 import { PALETTE_PRESETS } from '../utils/palettes';
+import { COLOR_FILTER_PRESETS } from '../utils/colorFilters';
 import { SAMPLE_IMAGES, SampleImage } from '../utils/sampleImages';
 import {
   Upload,
@@ -18,6 +19,7 @@ import {
   RotateCcw,
   Layers,
   ChevronDown,
+  Film,
 } from 'lucide-react';
 
 interface ImageControlsProps {
@@ -109,11 +111,17 @@ export const ImageControls: React.FC<ImageControlsProps> = ({
       gamma: 1.0,
       saturation: 100,
       invert: false,
+      colorFilter: 'none',
       ditherStrength: 100,
       aspectMode: 'fit',
       correctAspectRatio: true,
     });
   };
+
+  const retroFilmPresets = COLOR_FILTER_PRESETS.filter((p) => p.category === 'retro_film');
+  const monochromePresets = COLOR_FILTER_PRESETS.filter((p) => p.category === 'monochrome');
+  const activeFilterPreset =
+    COLOR_FILTER_PRESETS.find((p) => p.id === adjustments.colorFilter) || COLOR_FILTER_PRESETS[0];
 
   return (
     <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-xl space-y-5">
@@ -319,6 +327,105 @@ export const ImageControls: React.FC<ImageControlsProps> = ({
             <RotateCcw className="w-3 h-3" />
             <span>Reset</span>
           </button>
+        </div>
+
+        {/* Color Filter Presets (Retro Film & Monochrome) */}
+        <div className="space-y-2 pb-2.5 border-b border-slate-800/80">
+          <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
+            <span className="text-slate-400 flex items-center gap-1.5">
+              <Film className="w-3 h-3 text-amber-400" />
+              <span>Color Filter:</span>
+              <span className="text-amber-300 font-semibold">{activeFilterPreset.name}</span>
+            </span>
+            {adjustments.colorFilter !== 'none' && (
+              <button
+                onClick={() => onChangeAdjustments({ ...adjustments, colorFilter: 'none' })}
+                className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors"
+              >
+                Clear Filter
+              </button>
+            )}
+          </div>
+
+          {/* Retro Film Group */}
+          <div className="space-y-1">
+            <div className="text-[10px] font-mono uppercase tracking-wider text-amber-400/80">
+              Retro Film
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+              {retroFilmPresets.map((preset) => {
+                const isActive = adjustments.colorFilter === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    onClick={() =>
+                      onChangeAdjustments({
+                        ...adjustments,
+                        colorFilter: isActive ? 'none' : preset.id,
+                      })
+                    }
+                    title={preset.description}
+                    className={`px-2 py-1 rounded text-[11px] font-mono flex items-center gap-1.5 border transition-all text-left truncate ${
+                      isActive
+                        ? 'bg-amber-500/20 border-amber-400 text-amber-200 font-semibold shadow-sm'
+                        : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700 hover:bg-slate-800/70'
+                    }`}
+                  >
+                    <span
+                      className="w-2.5 h-2.5 rounded-sm shrink-0 border border-white/20"
+                      style={{
+                        background: `linear-gradient(135deg, ${preset.swatch[0]} 50%, ${preset.swatch[1]} 50%)`,
+                      }}
+                    />
+                    <span className="truncate">{preset.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Monochrome Group */}
+          <div className="space-y-1">
+            <div className="text-[10px] font-mono uppercase tracking-wider text-cyan-400/80">
+              Monochrome
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+              {monochromePresets.map((preset) => {
+                const isActive = adjustments.colorFilter === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    onClick={() =>
+                      onChangeAdjustments({
+                        ...adjustments,
+                        colorFilter: isActive ? 'none' : preset.id,
+                      })
+                    }
+                    title={preset.description}
+                    className={`px-2 py-1 rounded text-[11px] font-mono flex items-center gap-1.5 border transition-all text-left truncate ${
+                      isActive
+                        ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200 font-semibold shadow-sm'
+                        : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700 hover:bg-slate-800/70'
+                    }`}
+                  >
+                    <span
+                      className="w-2.5 h-2.5 rounded-sm shrink-0 border border-white/20"
+                      style={{
+                        background: `linear-gradient(135deg, ${preset.swatch[0]} 50%, ${preset.swatch[1]} 50%)`,
+                      }}
+                    />
+                    <span className="truncate">{preset.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {adjustments.colorFilter !== 'none' && (
+            <div className="text-[10px] font-mono text-slate-400 italic">
+              {activeFilterPreset.description}
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs font-mono">

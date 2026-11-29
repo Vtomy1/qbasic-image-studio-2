@@ -6,7 +6,8 @@ import {
   RgbColor,
   ScreenModeDef,
 } from '../types/qbasic';
-import { processDithering } from './dithering';
+import { applyAdjustments, processDithering } from './dithering';
+import { applyAdjustmentsToImageData } from './colorFilters';
 import { encodeBsave, BsavePackage, createVgaPaletteFile } from './bsave';
 import { extractAdaptive256Palette } from './palettes';
 import { generateQBasicLoaderCode } from './codeGenerators';
@@ -131,6 +132,7 @@ export async function processSingleBatchItem(
     const ctx = tempCanvas.getContext('2d')!;
     ctx.drawImage(sourceCanvas, 0, 0, 160, 100);
     const imgData = ctx.getImageData(0, 0, 160, 100);
+    applyAdjustmentsToImageData(imgData, (r, g, b) => applyAdjustments(r, g, b, adjustments));
     activePalette = extractAdaptive256Palette(imgData);
   }
 
@@ -370,6 +372,7 @@ ACTIVE CONVERSION SETTINGS:
 - Palette Preset:    ${palettePreset.name}
 - Dithering:         ${ditherType} (Strength: ${adjustments.ditherStrength}%)
 - Scaling Mode:      ${adjustments.aspectMode}
+- Color Filter:      ${adjustments.colorFilter}
 - Adjustments:       Brightness=${adjustments.brightness}, Contrast=${adjustments.contrast}, Gamma=${adjustments.gamma}, Saturation=${adjustments.saturation}%, Invert=${adjustments.invert}
 
 CONVERTED FILES (${doneItems.length}):

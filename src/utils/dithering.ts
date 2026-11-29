@@ -1,4 +1,5 @@
 import { DitherType, ImageAdjustments, RgbColor } from '../types/qbasic';
+import { applyColorFilter } from './colorFilters';
 
 // Bayer Matrices for Ordered Dithering
 const BAYER_2X2 = [
@@ -63,18 +64,30 @@ export function findClosestPaletteIndex(
   return bestIndex;
 }
 
-// Apply pre-processing adjustments (brightness, contrast, gamma, saturation, invert)
+// Apply pre-processing adjustments (saturation, color filter, brightness, contrast, gamma, invert)
 export function applyAdjustments(
   r: number,
   g: number,
   b: number,
   adj: ImageAdjustments
 ): [number, number, number] {
-  // Invert
-  if (adj.invert) {
-    r = 255 - r;
-    g = 255 - g;
-    b = 255 - b;
+  // Saturation (0 to 200%)
+  if (adj.saturation !== 100) {
+    const gray = 0.299 * r + 0.587 * g + 0.114 * b;
+    const sat = adj.saturation / 100;
+    r = gray + (r - gray) * sat;
+    g = gray + (g - gray) * sat;
+    b = gray + (b - gray) * sat;
+  }
+
+  // Retro Film / Monochrome Color Filter Preset
+  if (adj.colorFilter && adj.colorFilter !== 'none') {
+    [r, g, b] = applyColorFilter(
+      Math.max(0, Math.min(255, r)),
+      Math.max(0, Math.min(255, g)),
+      Math.max(0, Math.min(255, b)),
+      adj.colorFilter
+    );
   }
 
   // Brightness (-100 to 100)
@@ -93,21 +106,19 @@ export function applyAdjustments(
     b = factor * (b - 128) + 128;
   }
 
-  // Saturation (0 to 200%)
-  if (adj.saturation !== 100) {
-    const gray = 0.299 * r + 0.587 * g + 0.114 * b;
-    const sat = adj.saturation / 100;
-    r = gray + (r - gray) * sat;
-    g = gray + (g - gray) * sat;
-    b = gray + (b - gray) * sat;
-  }
-
   // Gamma (0.2 to 3.0)
   if (adj.gamma !== 1.0 && adj.gamma > 0) {
     const invGamma = 1 / adj.gamma;
     r = 255 * Math.pow(Math.max(0, Math.min(255, r)) / 255, invGamma);
     g = 255 * Math.pow(Math.max(0, Math.min(255, g)) / 255, invGamma);
     b = 255 * Math.pow(Math.max(0, Math.min(255, b)) / 255, invGamma);
+  }
+
+  // Invert
+  if (adj.invert) {
+    r = 255 - r;
+    g = 255 - g;
+    b = 255 - b;
   }
 
   return [
