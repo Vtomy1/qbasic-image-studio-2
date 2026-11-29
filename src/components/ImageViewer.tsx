@@ -23,6 +23,8 @@ interface ImageViewerProps {
   onToggleAspectRatio: () => void;
   isPaletteModified?: boolean;
   onOpenPaletteEditor?: (initialIndex?: number) => void;
+  scanlines?: boolean;
+  onToggleScanlines?: () => void;
 }
 
 export const ImageViewer: React.FC<ImageViewerProps> = ({
@@ -35,14 +37,19 @@ export const ImageViewer: React.FC<ImageViewerProps> = ({
   onToggleAspectRatio,
   isPaletteModified = false,
   onOpenPaletteEditor,
+  scanlines,
+  onToggleScanlines,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [zoom, setZoom] = useState<number>(2);
   const [viewMode, setViewMode] = useState<'retro' | 'original' | 'split'>('retro');
   const [splitPos, setSplitPos] = useState<number>(50); // percentage
-  const [crtEffect, setCrtEffect] = useState<boolean>(true);
+  const [localCrtEffect, setLocalCrtEffect] = useState<boolean>(true);
   const [showGrid, setShowGrid] = useState<boolean>(false);
   const [hoveredColor, setHoveredColor] = useState<RgbColor | null>(null);
+
+  const crtEffect = scanlines ?? localCrtEffect;
+  const toggleCrtEffect = onToggleScanlines ?? (() => setLocalCrtEffect((v) => !v));
 
   // Render processed image onto canvas
   useEffect(() => {
@@ -115,7 +122,7 @@ export const ImageViewer: React.FC<ImageViewerProps> = ({
         <div className="flex items-center space-x-2">
           {/* CRT Effect Toggle */}
           <button
-            onClick={() => setCrtEffect(!crtEffect)}
+            onClick={toggleCrtEffect}
             className={`px-2 py-1 rounded flex items-center gap-1.5 transition-colors font-mono ${
               crtEffect
                 ? 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/40'

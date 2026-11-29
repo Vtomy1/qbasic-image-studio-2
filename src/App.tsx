@@ -69,6 +69,7 @@ export default function App() {
   const [isPaletteEditorOpen, setIsPaletteEditorOpen] = useState<boolean>(false);
   const [paletteEditorInitialIndex, setPaletteEditorInitialIndex] = useState<number>(0);
   const [editedPaletteColors, setEditedPaletteColors] = useState<RgbColor[] | null>(null);
+  const [scanlines, setScanlines] = useState<boolean>(true);
   const [batchItems, setBatchItems] = useState<BatchItem[]>([]);
 
   // Initialize with Synthwave sample image on mount
@@ -298,6 +299,8 @@ export default function App() {
               onOpenBatchModal={() => setIsBatchModalOpen(true)}
               isPaletteModified={isPaletteModified}
               onOpenPaletteEditor={() => openPaletteEditor(0)}
+              scanlines={scanlines}
+              onToggleScanlines={() => setScanlines((prev) => !prev)}
             />
 
             {/* 7-Byte Header & Hex Inspector */}
@@ -323,6 +326,8 @@ export default function App() {
               onToggleAspectRatio={handleToggleAspectRatio}
               isPaletteModified={isPaletteModified}
               onOpenPaletteEditor={openPaletteEditor}
+              scanlines={scanlines}
+              onToggleScanlines={() => setScanlines((prev) => !prev)}
             />
 
             {/* Export & Download Bar */}
@@ -355,6 +360,8 @@ export default function App() {
         outputImageData={ditherResult?.outputImageData || null}
         screenMode={selectedScreenMode}
         filename={bsavePkg?.filename || 'RETRO.BSV'}
+        scanlines={scanlines}
+        onToggleScanlines={() => setScanlines((prev) => !prev)}
       />
 
       {/* BSAVE Specification & Educational Reference Modal */}

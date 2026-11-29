@@ -8,6 +8,8 @@ interface CrtSimulatorProps {
   outputImageData: ImageData | null;
   screenMode: ScreenModeDef;
   filename: string;
+  scanlines: boolean;
+  onToggleScanlines: () => void;
 }
 
 export const CrtSimulator: React.FC<CrtSimulatorProps> = ({
@@ -16,6 +18,8 @@ export const CrtSimulator: React.FC<CrtSimulatorProps> = ({
   outputImageData,
   screenMode,
   filename,
+  scanlines,
+  onToggleScanlines,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [running, setRunning] = useState<boolean>(false);
@@ -158,7 +162,22 @@ export const CrtSimulator: React.FC<CrtSimulatorProps> = ({
             </button>
           </div>
 
-          <div className="flex items-center space-x-3 text-slate-400">
+          <div className="flex flex-wrap items-center gap-2 text-slate-400">
+            <button
+              onClick={onToggleScanlines}
+              className={`px-2.5 py-1 rounded flex items-center gap-1.5 transition-colors border ${
+                scanlines
+                  ? 'bg-emerald-600/30 text-emerald-300 border-emerald-500/40'
+                  : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-slate-200'
+              }`}
+              title="Toggle horizontal CRT scanline overlay"
+            >
+              <Tv className="w-3.5 h-3.5" />
+              <span>Scanline</span>
+            </button>
+
+            <span className="text-slate-600 hidden sm:inline">|</span>
+
             <span>Loading Speed:</span>
             <button
               onClick={() => setLoadSpeed('scanline')}
@@ -203,15 +222,17 @@ export const CrtSimulator: React.FC<CrtSimulatorProps> = ({
               />
 
               {/* CRT Scanline Overlay */}
-              <div
-                className="absolute inset-0 pointer-events-none"
-                style={{
-                  backgroundImage:
-                    'repeating-linear-gradient(0deg, rgba(0,0,0,0.4) 0px, rgba(0,0,0,0.4) 1px, transparent 1px, transparent 2px)',
-                  backgroundSize: '100% 2px',
-                  mixBlendMode: 'multiply',
-                }}
-              />
+              {scanlines && (
+                <div
+                  className="absolute inset-0 pointer-events-none"
+                  style={{
+                    backgroundImage:
+                      'repeating-linear-gradient(0deg, rgba(0,0,0,0.42) 0px, rgba(0,0,0,0.42) 1px, transparent 1px, transparent 2px)',
+                    backgroundSize: '100% 2px',
+                    mixBlendMode: 'multiply',
+                  }}
+                />
+              )}
 
               {/* Glass glare and vignette */}
               <div

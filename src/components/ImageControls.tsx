@@ -41,6 +41,8 @@ interface ImageControlsProps {
   onOpenBatchModal: () => void;
   isPaletteModified: boolean;
   onOpenPaletteEditor: () => void;
+  scanlines: boolean;
+  onToggleScanlines: () => void;
 }
 
 export const ImageControls: React.FC<ImageControlsProps> = ({
@@ -62,6 +64,8 @@ export const ImageControls: React.FC<ImageControlsProps> = ({
   onOpenBatchModal,
   isPaletteModified,
   onOpenPaletteEditor,
+  scanlines,
+  onToggleScanlines,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -524,7 +528,7 @@ export const ImageControls: React.FC<ImageControlsProps> = ({
 
         {/* Toggles: Invert & Aspect Ratio */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-slate-800/80 text-xs font-mono">
-          <div className="flex items-center space-x-4">
+          <div className="flex flex-wrap items-center gap-4">
             <label className="flex items-center space-x-1.5 cursor-pointer text-slate-300">
               <input
                 type="checkbox"
@@ -535,6 +539,19 @@ export const ImageControls: React.FC<ImageControlsProps> = ({
                 className="rounded accent-blue-500"
               />
               <span>Invert Colors</span>
+            </label>
+
+            <label
+              className="flex items-center space-x-1.5 cursor-pointer text-slate-300"
+              title="Overlay a classic horizontal CRT scanline pattern on the preview canvas"
+            >
+              <input
+                type="checkbox"
+                checked={scanlines}
+                onChange={onToggleScanlines}
+                className="rounded accent-emerald-500"
+              />
+              <span>Scanline</span>
             </label>
 
             <div className="flex items-center space-x-1.5 text-slate-400">
