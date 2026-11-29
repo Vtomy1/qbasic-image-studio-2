@@ -1,8 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { PalettePreset, RgbColor, ScreenModeDef } from '../types/qbasic';
 import {
+  ArrowDown,
   ArrowLeftRight,
+  ArrowUp,
+  ArrowUpDown,
   Check,
+  Lock,
   Palette,
   RotateCcw,
   Undo2,
@@ -42,6 +46,40 @@ function hexToRgb(hex: string): { r: number; g: number; b: number } | null {
   };
 }
 
+type SortKey = 'hue' | 'saturation' | 'brightness';
+type SortDirection = 'asc' | 'desc';
+
+interface DraftColor extends RgbColor {
+  originalIndex: number;
+}
+
+function getColorMetrics(c: RgbColor) {
+  const r = c.r / 255;
+  const g = c.g / 255;
+  const b = c.b / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  const l = (max + min) / 2;
+
+  const saturation = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+  let hue = 0;
+  if (d > 0) {
+    if (max === r) {
+      hue = ((g - b) / d + (g < b ? 6 : 0)) * 60;
+    } else if (max === g) {
+      hue = ((b - r) / d + 2) * 60;
+    } else {
+      hue = ((r - g) / d + 4) * 60;
+    }
+  }
+
+  const brightness = 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
+  const isAchromatic = saturation < 0.03 || d < 0.02;
+
+  return { hue, saturation, brightness, isAchromatic };
+}
+
 export const PaletteEditorModal: React.FC<PaletteEditorModalProps> = ({
   isOpen,
   onClose,
@@ -54,18 +92,21 @@ export const PaletteEditorModal: React.FC<PaletteEditorModalProps> = ({
   onApplyPalette,
   onResetToPreset,
 }) => {
-  const [draftPalette, setDraftPalette] = useState<RgbColor[]>([]);
+  const [draftPalette, setDraftPalette] = useState<DraftColor[]>([]);
   const [selectedIndex, setSelectedIndex] = useState<number>(0);
   const [hexInput, setHexInput] = useState<string>('#000000');
   const [showUsedOnly, setShowUsedOnly] = useState<boolean>(false);
   const [swapTargetIndex, setSwapTargetIndex] = useState<number>(1);
+  const [activeSort, setActiveSort] = useState<{ key: SortKey; dir: SortDirection } | null>(null);
+  const [lockIndexZero, setLockIndexZero] = useState<boolean>(false);
 
   // Sync draft palette when modal opens
   useEffect(() => {
     if (isOpen) {
-      const cloned = palette.map((c, idx) => ({
+      const cloned: DraftColor[] = palette.map((c, idx) => ({
         ...c,
         qbasicIndex: c.qbasicIndex ?? idx,
+        originalIndex: idx,
       }));
       setDraftPalette(cloned);
       const safeIdx = Math.min(Math.max(0, initialSelectedIndex), Math.max(0, cloned.length - 1));
@@ -75,6 +116,7 @@ export const PaletteEditorModal: React.FC<PaletteEditorModalProps> = ({
         setHexInput(rgbToHex(cloned[safeIdx].r, cloned[safeIdx].g, cloned[safeIdx].b));
       }
       setShowUsedOnly(false);
+      setActiveSort(null);
     }
   }, [isOpen, palette, initialSelectedIndex]);
 
@@ -151,6 +193,7 @@ export const PaletteEditorModal: React.FC<PaletteEditorModalProps> = ({
       setHexInput(rgbToHex(b.r, b.g, b.b));
       return next;
     });
+    setActiveSort(null);
   };
 
   const handleRevertSelected = () => {
@@ -163,10 +206,74 @@ export const PaletteEditorModal: React.FC<PaletteEditorModalProps> = ({
   };
 
   const handleResetAllDraft = () => {
-    const reset = basePalette.map((c, idx) => ({ ...c, qbasicIndex: idx }));
+    const reset: DraftColor[] = basePalette.map((c, idx) => ({
+      ...c,
+      qbasicIndex: idx,
+      originalIndex: idx,
+    }));
     setDraftPalette(reset);
+    setActiveSort(null);
     if (reset[selectedIndex]) {
       setHexInput(rgbToHex(reset[selectedIndex].r, reset[selectedIndex].g, reset[selectedIndex].b));
+    }
+  };
+
+  const handleSortPalette = (key: SortKey, forcedDir?: SortDirection) => {
+    const nextDir: SortDirection =
+      forcedDir ?? (activeSort?.key === key && activeSort.dir === 'asc' ? 'desc' : 'asc');
+    setActiveSort({ key, dir: nextDir });
+
+    const selectedItem = draftPalette[selectedIndex];
+    const startIdx = lockIndexZero && draftPalette.length > 1 ? 1 : 0;
+    const lockedPrefix = draftPalette.slice(0, startIdx);
+    const sortable = [...draftPalette.slice(startIdx)];
+
+    sortable.sort((a, b) => {
+      const ma = getColorMetrics(a);
+      const mb = getColorMetrics(b);
+      let cmp = 0;
+
+      if (key === 'hue') {
+        // Group grays/blacks/whites together before chromatic hues for clean rainbow order
+        if (ma.isAchromatic !== mb.isAchromatic) {
+          cmp = ma.isAchromatic ? -1 : 1;
+        } else if (ma.isAchromatic && mb.isAchromatic) {
+          cmp = ma.brightness - mb.brightness;
+        } else {
+          cmp = ma.hue - mb.hue;
+          if (Math.abs(cmp) < 0.001) {
+            cmp = ma.brightness - mb.brightness;
+          }
+        }
+      } else if (key === 'saturation') {
+        cmp = ma.saturation - mb.saturation;
+        if (Math.abs(cmp) < 0.0001) {
+          cmp = ma.hue - mb.hue || ma.brightness - mb.brightness;
+        }
+      } else {
+        cmp = ma.brightness - mb.brightness;
+        if (Math.abs(cmp) < 0.001) {
+          cmp = ma.hue - mb.hue;
+        }
+      }
+
+      return nextDir === 'asc' ? cmp : -cmp;
+    });
+
+    const merged: DraftColor[] = [...lockedPrefix, ...sortable].map((c, idx) => ({
+      ...c,
+      qbasicIndex: idx,
+    }));
+
+    setDraftPalette(merged);
+
+    if (selectedItem) {
+      const newSelectedIdx = merged.indexOf(selectedItem);
+      const safeNewIdx = newSelectedIdx >= 0 ? newSelectedIdx : selectedIndex;
+      setSelectedIndex(safeNewIdx);
+      if (merged[safeNewIdx]) {
+        setHexInput(rgbToHex(merged[safeNewIdx].r, merged[safeNewIdx].g, merged[safeNewIdx].b));
+      }
     }
   };
 
@@ -177,7 +284,7 @@ export const PaletteEditorModal: React.FC<PaletteEditorModalProps> = ({
 
   const visibleIndices = draftPalette
     .map((_, idx) => idx)
-    .filter((idx) => !showUsedOnly || (colorCounts.get(idx) || 0) > 0);
+    .filter((idx) => !showUsedOnly || (colorCounts.get(draftPalette[idx].originalIndex) || 0) > 0);
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
@@ -238,8 +345,59 @@ export const PaletteEditorModal: React.FC<PaletteEditorModalProps> = ({
               <span className="text-slate-500">Click swatch to edit</span>
             </div>
 
+            {/* Sort Toolbar */}
+            {draftPalette.length > 2 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 bg-slate-950 border border-slate-800 rounded-lg text-[11px] font-mono">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-slate-400 flex items-center gap-1 mr-0.5">
+                    <ArrowUpDown className="w-3 h-3 text-blue-400" />
+                    <span>Sort:</span>
+                  </span>
+                  {(['hue', 'saturation', 'brightness'] as SortKey[]).map((key) => {
+                    const isActive = activeSort?.key === key;
+                    const label =
+                      key === 'hue' ? 'Hue' : key === 'saturation' ? 'Saturation' : 'Brightness';
+                    return (
+                      <button
+                        key={key}
+                        onClick={() => handleSortPalette(key)}
+                        className={`px-2 py-1 rounded border flex items-center gap-1 transition-colors ${
+                          isActive
+                            ? 'bg-blue-600/25 border-blue-400 text-blue-200 font-semibold'
+                            : 'bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700 hover:bg-slate-800'
+                        }`}
+                        title={`Sort palette by ${label.toLowerCase()} (click again to reverse)`}
+                      >
+                        <span>{label}</span>
+                        {isActive &&
+                          (activeSort.dir === 'asc' ? (
+                            <ArrowUp className="w-3 h-3 text-amber-300" />
+                          ) : (
+                            <ArrowDown className="w-3 h-3 text-amber-300" />
+                          ))}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <label
+                  className="flex items-center space-x-1.5 text-slate-400 hover:text-slate-200 cursor-pointer select-none"
+                  title="Keep Index #0 (background/border color) fixed while sorting remaining indices"
+                >
+                  <input
+                    type="checkbox"
+                    checked={lockIndexZero}
+                    onChange={(e) => setLockIndexZero(e.target.checked)}
+                    className="rounded accent-amber-500"
+                  />
+                  <Lock className="w-3 h-3 text-amber-400/80" />
+                  <span>Lock #0</span>
+                </label>
+              </div>
+            )}
+
             <div
-              className={`p-2 bg-slate-950 border border-slate-800 rounded-xl overflow-y-auto max-h-[380px] ${
+              className={`p-2 bg-slate-950 border border-slate-800 rounded-xl overflow-y-auto max-h-[360px] ${
                 draftPalette.length <= 4
                   ? 'grid grid-cols-2 gap-2'
                   : draftPalette.length <= 16
@@ -252,7 +410,7 @@ export const PaletteEditorModal: React.FC<PaletteEditorModalProps> = ({
                 const b = basePalette[idx];
                 const isSelected = idx === selectedIndex;
                 const isEdited = b && (c.r !== b.r || c.g !== b.g || c.b !== b.b);
-                const count = colorCounts.get(idx) || 0;
+                const count = colorCounts.get(c.originalIndex) || 0;
                 const hex = rgbToHex(c.r, c.g, c.b);
 
                 if (draftPalette.length <= 16) {
@@ -320,7 +478,7 @@ export const PaletteEditorModal: React.FC<PaletteEditorModalProps> = ({
                   Index #{selectedIndex} (&amp;H{selectedIndex.toString(16).toUpperCase().padStart(2, '0')})
                 </div>
                 <div className="text-[11px] font-mono text-slate-400">
-                  Used by {(colorCounts.get(selectedIndex) || 0).toLocaleString()} pixels
+                  Used by {(colorCounts.get(activeColor.originalIndex) || 0).toLocaleString()} pixels
                 </div>
               </div>
 
@@ -503,7 +661,13 @@ export const PaletteEditorModal: React.FC<PaletteEditorModalProps> = ({
             </button>
             <button
               onClick={() => {
-                onApplyPalette(draftPalette);
+                const cleanPalette: RgbColor[] = draftPalette.map(
+                  ({ originalIndex: _orig, ...rest }, idx) => ({
+                    ...rest,
+                    qbasicIndex: idx,
+                  })
+                );
+                onApplyPalette(cleanPalette);
                 onClose();
               }}
               className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-mono font-bold flex items-center gap-1.5 transition-colors shadow-md"
