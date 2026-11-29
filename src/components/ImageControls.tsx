@@ -35,6 +35,8 @@ interface ImageControlsProps {
   onLoadSample: (sample: SampleImage) => void;
   baseFilename: string;
   onChangeBaseFilename: (name: string) => void;
+  onBatchFilesSelected: (files: FileList) => void;
+  onOpenBatchModal: () => void;
 }
 
 export const ImageControls: React.FC<ImageControlsProps> = ({
@@ -52,6 +54,8 @@ export const ImageControls: React.FC<ImageControlsProps> = ({
   onLoadSample,
   baseFilename,
   onChangeBaseFilename,
+  onBatchFilesSelected,
+  onOpenBatchModal,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -66,8 +70,16 @@ export const ImageControls: React.FC<ImageControlsProps> = ({
   );
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    if (files.length > 1) {
+      onBatchFilesSelected(files);
+      e.target.value = '';
+      return;
+    }
+
+    const file = files[0];
 
     // Use filename (without extension) as baseFilename
     const rawName = file.name.replace(/\.[^/.]+$/, '').toUpperCase();
@@ -87,6 +99,7 @@ export const ImageControls: React.FC<ImageControlsProps> = ({
       img.src = event.target?.result as string;
     };
     reader.readAsDataURL(file);
+    e.target.value = '';
   };
 
   const handleResetAdjustments = () => {
@@ -115,14 +128,25 @@ export const ImageControls: React.FC<ImageControlsProps> = ({
             ref={fileInputRef}
             onChange={handleFileUpload}
             accept="image/*"
+            multiple
             className="hidden"
           />
           <button
             onClick={() => fileInputRef.current?.click()}
-            className="flex-1 min-w-[140px] px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-colors shadow-sm"
+            className="flex-1 min-w-[130px] px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold flex items-center justify-center gap-2 transition-colors shadow-sm"
+            title="Select 1 image to edit or multiple images for batch conversion"
           >
             <Upload className="w-4 h-4" />
-            <span>Upload Image</span>
+            <span>Upload Image(s)</span>
+          </button>
+
+          <button
+            onClick={onOpenBatchModal}
+            className="px-3 py-2 bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/40 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors shadow-sm"
+            title="Open Batch Converter to convert multiple images into a ZIP"
+          >
+            <Layers className="w-4 h-4" />
+            <span>Batch</span>
           </button>
 
           <div className="flex items-center space-x-1 w-full sm:w-auto mt-1 sm:mt-0">

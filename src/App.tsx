@@ -25,6 +25,8 @@ import { CodeViewer } from './components/CodeViewer';
 import { DownloadToolbar } from './components/DownloadToolbar';
 import { CrtSimulator } from './components/CrtSimulator';
 import { SpecsModal } from './components/SpecsModal';
+import { BatchModal } from './components/BatchModal';
+import { BatchItem, sanitizeDosBaseName } from './utils/batchProcessor';
 
 export default function App() {
   // 1. Source image state
@@ -57,9 +59,11 @@ export default function App() {
   const [ditherResult, setDitherResult] = useState<DitherResult | null>(null);
   const [bsavePkg, setBsavePkg] = useState<BsavePackage | null>(null);
 
-  // 6. Modals
+  // 6. Modals & Batch Queue
   const [isCrtModalOpen, setIsCrtModalOpen] = useState<boolean>(false);
   const [isSpecsModalOpen, setIsSpecsModalOpen] = useState<boolean>(false);
+  const [isBatchModalOpen, setIsBatchModalOpen] = useState<boolean>(false);
+  const [batchItems, setBatchItems] = useState<BatchItem[]>([]);
 
   // Initialize with Synthwave sample image on mount
   useEffect(() => {
@@ -144,6 +148,68 @@ export default function App() {
     }));
   };
 
+  // Mark converted batch items as pending when active settings change
+  useEffect(() => {
+    setBatchItems((prev) => {
+      const hasDone = prev.some((it) => it.status === 'done' || it.status === 'error');
+      if (!hasDone) return prev;
+      return prev.map((it) =>
+        it.status === 'done' || it.status === 'error'
+          ? {
+              ...it,
+              status: 'pending',
+              bsavePkg: undefined,
+              paletteUsed: undefined,
+              convertedPreviewUrl: undefined,
+              error: undefined,
+            }
+          : it
+      );
+    });
+  }, [selectedScreenMode, selectedPalettePreset, ditherType, adjustments]);
+
+  const handleAddBatchFiles = useCallback((files: FileList | File[]) => {
+    const fileArray = Array.from(files).filter((f) => f.type.startsWith('image/'));
+    if (fileArray.length === 0) return;
+
+    setBatchItems((prev) => {
+      const usedNames = new Set(prev.map((it) => it.dosName));
+      const newItems: BatchItem[] = fileArray.map((file, idx) => {
+        const dosName = sanitizeDosBaseName(file.name, usedNames);
+        return {
+          id: `${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 8)}`,
+          file,
+          originalName: file.name,
+          dosName,
+          originalPreviewUrl: URL.createObjectURL(file),
+          status: 'pending',
+        };
+      });
+      return [...prev, ...newItems];
+    });
+  }, []);
+
+  const handleUpdateBatchItem = useCallback((id: string, patch: Partial<BatchItem>) => {
+    setBatchItems((prev) => prev.map((it) => (it.id === id ? { ...it, ...patch } : it)));
+  }, []);
+
+  const handleRemoveBatchItem = useCallback((id: string) => {
+    setBatchItems((prev) => {
+      const target = prev.find((it) => it.id === id);
+      if (target) {
+        URL.revokeObjectURL(target.originalPreviewUrl);
+      }
+      return prev.filter((it) => it.id !== id);
+    });
+  }, []);
+
+  const handleClearBatchItems = useCallback(() => {
+    setBatchItems((prev) => {
+      prev.forEach((it) => URL.revokeObjectURL(it.originalPreviewUrl));
+      return [];
+    });
+  }, []);
+
   const isCustomPalette = selectedPalettePreset.id === '8bit_custom_optimized';
 
   return (
@@ -152,6 +218,8 @@ export default function App() {
       <Header
         onOpenSpecsModal={() => setIsSpecsModalOpen(true)}
         onOpenCrtModal={() => setIsCrtModalOpen(true)}
+        onOpenBatchModal={() => setIsBatchModalOpen(true)}
+        batchCount={batchItems.length}
       />
 
       {/* Main Content Area */}
@@ -199,6 +267,11 @@ export default function App() {
               onLoadSample={(sample) => setSourceCanvas(sample.generate())}
               baseFilename={baseFilename}
               onChangeBaseFilename={setBaseFilename}
+              onBatchFilesSelected={(files) => {
+                handleAddBatchFiles(files);
+                setIsBatchModalOpen(true);
+              }}
+              onOpenBatchModal={() => setIsBatchModalOpen(true)}
             />
 
             {/* 7-Byte Header & Hex Inspector */}
@@ -260,6 +333,25 @@ export default function App() {
       <SpecsModal
         isOpen={isSpecsModalOpen}
         onClose={() => setIsSpecsModalOpen(false)}
+      />
+
+      {/* Batch Multi-Image Converter Modal */}
+      <BatchModal
+        isOpen={isBatchModalOpen}
+        onClose={() => setIsBatchModalOpen(false)}
+        items={batchItems}
+        onAddFiles={handleAddBatchFiles}
+        onUpdateItem={handleUpdateBatchItem}
+        onRemoveItem={handleRemoveBatchItem}
+        onClearAll={handleClearBatchItems}
+        onInspectInEditor={(canvas, dosName) => {
+          setSourceCanvas(canvas);
+          setBaseFilename(dosName);
+        }}
+        screenMode={selectedScreenMode}
+        palettePreset={selectedPalettePreset}
+        ditherType={ditherType}
+        adjustments={adjustments}
       />
 
       {/* Retro Status Footer */}

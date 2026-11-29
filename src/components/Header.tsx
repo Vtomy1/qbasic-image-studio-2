@@ -1,12 +1,19 @@
 import React from 'react';
-import { Terminal, Download, FileCode, Sparkles, Monitor, Info } from 'lucide-react';
+import { Terminal, Download, FileCode, Sparkles, Monitor, Info, Layers } from 'lucide-react';
 
 interface HeaderProps {
   onOpenSpecsModal: () => void;
   onOpenCrtModal: () => void;
+  onOpenBatchModal: () => void;
+  batchCount: number;
 }
 
-export const Header: React.FC<HeaderProps> = ({ onOpenSpecsModal, onOpenCrtModal }) => {
+export const Header: React.FC<HeaderProps> = ({
+  onOpenSpecsModal,
+  onOpenCrtModal,
+  onOpenBatchModal,
+  batchCount,
+}) => {
   return (
     <header className="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-30">
       {/* Top Retro QBasic Blue IDE Bar */}
@@ -51,7 +58,20 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSpecsModal, onOpenCrtModal
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center space-x-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={onOpenBatchModal}
+            className="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-medium flex items-center gap-1.5 transition-colors shadow-sm"
+          >
+            <Layers className="w-4 h-4" />
+            <span>Batch Convert</span>
+            {batchCount > 0 && (
+              <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-amber-400 text-slate-950 font-mono font-bold text-[10px]">
+                {batchCount}
+              </span>
+            )}
+          </button>
+
           <button
             onClick={onOpenCrtModal}
             className="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 border border-emerald-500/30 text-xs font-medium flex items-center gap-1.5 transition-colors shadow-sm"
