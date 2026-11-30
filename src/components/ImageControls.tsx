@@ -4,10 +4,12 @@ import {
   DitherType,
   ImageAdjustments,
   PalettePreset,
+  RgbColor,
   ScreenModeDef,
 } from '../types/qbasic';
 import { SCREEN_MODES } from '../utils/screenModes';
 import { PALETTE_PRESETS } from '../utils/palettes';
+import { PaletteSuggestion } from '../utils/paletteSuggestions';
 import { COLOR_FILTER_PRESETS } from '../utils/colorFilters';
 import { SAMPLE_IMAGES, SampleImage } from '../utils/sampleImages';
 import {
@@ -20,6 +22,8 @@ import {
   Layers,
   ChevronDown,
   Film,
+  Wand2,
+  Check,
 } from 'lucide-react';
 
 interface ImageControlsProps {
@@ -41,6 +45,10 @@ interface ImageControlsProps {
   onOpenBatchModal: () => void;
   isPaletteModified: boolean;
   onOpenPaletteEditor: () => void;
+  paletteSuggestions: PaletteSuggestion[];
+  activePaletteColors: RgbColor[];
+  onApplyPaletteSuggestion: (suggestion: PaletteSuggestion) => void;
+  onResetPaletteToPreset: () => void;
   scanlines: boolean;
   onToggleScanlines: () => void;
 }
@@ -64,6 +72,10 @@ export const ImageControls: React.FC<ImageControlsProps> = ({
   onOpenBatchModal,
   isPaletteModified,
   onOpenPaletteEditor,
+  paletteSuggestions,
+  activePaletteColors,
+  onApplyPaletteSuggestion,
+  onResetPaletteToPreset,
   scanlines,
   onToggleScanlines,
 }) => {
@@ -277,6 +289,107 @@ export const ImageControls: React.FC<ImageControlsProps> = ({
           </div>
         </div>
       </div>
+
+      {/* 3b. Auto-Generated Palette Suggestions from Source Image */}
+      {paletteSuggestions.length > 0 && (
+        <div className="border border-slate-800 bg-slate-950/70 rounded-lg p-3 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center space-x-1.5 text-xs font-mono">
+              <Wand2 className="w-3.5 h-3.5 text-amber-400" />
+              <span className="font-semibold text-slate-200">
+                Palette Suggestions
+              </span>
+              <span className="text-[10px] text-slate-500 hidden sm:inline">
+                (from image colors)
+              </span>
+            </div>
+            {isPaletteModified && (
+              <button
+                type="button"
+                onClick={onResetPaletteToPreset}
+                className="text-[10px] font-mono text-slate-400 hover:text-amber-300 flex items-center gap-1 transition-colors"
+                title="Revert to selected preset default colors"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Revert to Preset</span>
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {paletteSuggestions.map((suggestion) => {
+              const isActive = suggestion.presetId
+                ? !isPaletteModified && selectedPalettePreset.id === suggestion.presetId
+                : isPaletteModified && activePaletteColors === suggestion.colors;
+
+              // Preview up to 16 evenly spaced swatches for clean layout
+              const previewSwatches =
+                suggestion.colors.length <= 16
+                  ? suggestion.colors
+                  : Array.from({ length: 16 }, (_, idx) => {
+                      const pick = Math.floor((idx * suggestion.colors.length) / 16);
+                      return suggestion.colors[pick];
+                    });
+
+              return (
+                <button
+                  key={suggestion.id}
+                  type="button"
+                  onClick={() => onApplyPaletteSuggestion(suggestion)}
+                  title={`${suggestion.description} Click to apply this palette.`}
+                  className={`p-2 rounded-lg border text-left transition-all flex flex-col gap-1.5 ${
+                    isActive
+                      ? 'bg-amber-500/15 border-amber-400 ring-1 ring-amber-400/40'
+                      : 'bg-slate-900/90 border-slate-800 hover:border-slate-600 hover:bg-slate-900'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1.5 w-full font-mono text-[11px]">
+                    <span className="font-semibold text-slate-100 truncate">
+                      {suggestion.name}
+                    </span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[9px] shrink-0 font-bold ${
+                        suggestion.fitScore >= 85
+                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                          : suggestion.fitScore >= 65
+                          ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30'
+                          : 'bg-slate-800 text-slate-300 border border-slate-700'
+                      }`}
+                    >
+                      {suggestion.fitScore}% fit
+                    </span>
+                  </div>
+
+                  {/* Color Swatch Strip */}
+                  <div className="flex h-3 w-full rounded overflow-hidden border border-white/10">
+                    {previewSwatches.map((c, idx) => (
+                      <div
+                        key={idx}
+                        className="flex-1 h-full"
+                        style={{ backgroundColor: `rgb(${c.r}, ${c.g}, ${c.b})` }}
+                      />
+                    ))}
+                  </div>
+
+                  <div className="flex items-center justify-between text-[10px] font-mono">
+                    <span className="text-slate-400 truncate">
+                      {suggestion.badge} • {suggestion.colors.length} colors
+                    </span>
+                    {isActive ? (
+                      <span className="text-amber-300 font-bold flex items-center gap-0.5 shrink-0">
+                        <Check className="w-3 h-3" />
+                        <span>Active</span>
+                      </span>
+                    ) : (
+                      <span className="text-blue-400 shrink-0">Apply</span>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* 4. Dithering Engine Selection */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

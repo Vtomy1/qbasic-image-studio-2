@@ -13,6 +13,10 @@ import {
   STANDARD_VGA_256_PALETTE,
   extractAdaptive256Palette,
 } from './utils/palettes';
+import {
+  generatePaletteSuggestions,
+  PaletteSuggestion,
+} from './utils/paletteSuggestions';
 import { SAMPLE_IMAGES, SampleImage } from './utils/sampleImages';
 import { applyAdjustments, processDithering, DitherResult } from './utils/dithering';
 import { applyAdjustmentsToImageData } from './utils/colorFilters';
@@ -127,6 +131,23 @@ export default function App() {
   const activePaletteColors = useMemo((): RgbColor[] => {
     return editedPaletteColors ?? basePaletteColors;
   }, [editedPaletteColors, basePaletteColors]);
+
+  // Auto-generated palette suggestions ranked from source image color frequencies
+  const paletteSuggestions = useMemo((): PaletteSuggestion[] => {
+    return generatePaletteSuggestions(sourceCanvas, adjustments, selectedBitDepth);
+  }, [sourceCanvas, adjustments, selectedBitDepth]);
+
+  const handleApplyPaletteSuggestion = useCallback((suggestion: PaletteSuggestion) => {
+    if (suggestion.presetId) {
+      const preset = PALETTE_PRESETS.find((p) => p.id === suggestion.presetId);
+      if (preset) {
+        setSelectedPalettePreset(preset);
+        setEditedPaletteColors(null);
+        return;
+      }
+    }
+    setEditedPaletteColors(suggestion.colors);
+  }, []);
 
   // Main processing pipeline
   useEffect(() => {
@@ -300,6 +321,10 @@ export default function App() {
               onOpenBatchModal={() => setIsBatchModalOpen(true)}
               isPaletteModified={isPaletteModified}
               onOpenPaletteEditor={() => openPaletteEditor(0)}
+              paletteSuggestions={paletteSuggestions}
+              activePaletteColors={activePaletteColors}
+              onApplyPaletteSuggestion={handleApplyPaletteSuggestion}
+              onResetPaletteToPreset={() => setEditedPaletteColors(null)}
               scanlines={scanlines}
               onToggleScanlines={() => setScanlines((prev) => !prev)}
             />
