@@ -244,3 +244,31 @@ export function createVgaPaletteFile(palette: { r: number; g: number; b: number 
   }
   return palBytes;
 }
+
+/**
+ * Creates a standard GIMP Palette (.GPL) text file compatible with
+ * GIMP, Aseprite, LibreSprite, Krita, GrafX2, and Pixelorama.
+ */
+export function createGimpPaletteFile(
+  palette: { r: number; g: number; b: number; name?: string }[],
+  paletteName = 'QBasic BSAVE Palette'
+): string {
+  const cleanName = paletteName.replace(/[\r\n]+/g, ' ').trim() || 'QBasic BSAVE Palette';
+  const columns = palette.length <= 4 ? palette.length : palette.length <= 16 ? 4 : 16;
+  const lines: string[] = [
+    'GIMP Palette',
+    `Name: ${cleanName}`,
+    `Columns: ${Math.max(1, columns)}`,
+    '#',
+  ];
+
+  palette.forEach((c, idx) => {
+    const r = Math.max(0, Math.min(255, Math.round(c.r))).toString().padStart(3, ' ');
+    const g = Math.max(0, Math.min(255, Math.round(c.g))).toString().padStart(3, ' ');
+    const b = Math.max(0, Math.min(255, Math.round(c.b))).toString().padStart(3, ' ');
+    const label = (c.name || `Index ${idx}`).replace(/[\r\n\t]+/g, ' ').trim();
+    lines.push(`${r} ${g} ${b}\t${label}`);
+  });
+
+  return lines.join('\n') + '\n';
+}

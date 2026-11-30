@@ -1,11 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { PalettePreset, RgbColor, ScreenModeDef } from '../types/qbasic';
+import { createGimpPaletteFile, createVgaPaletteFile } from '../utils/bsave';
 import {
   ArrowDown,
   ArrowLeftRight,
   ArrowUp,
   ArrowUpDown,
   Check,
+  ChevronDown,
+  Download,
   Lock,
   Palette,
   RotateCcw,
@@ -22,6 +25,7 @@ interface PaletteEditorModalProps {
   screenMode: ScreenModeDef;
   indexedPixels: Uint8Array | null;
   initialSelectedIndex?: number;
+  baseFilename?: string;
   onApplyPalette: (newPalette: RgbColor[]) => void;
   onResetToPreset: () => void;
 }
@@ -89,6 +93,7 @@ export const PaletteEditorModal: React.FC<PaletteEditorModalProps> = ({
   screenMode,
   indexedPixels,
   initialSelectedIndex = 0,
+  baseFilename = 'RETRO',
   onApplyPalette,
   onResetToPreset,
 }) => {
@@ -99,6 +104,9 @@ export const PaletteEditorModal: React.FC<PaletteEditorModalProps> = ({
   const [swapTargetIndex, setSwapTargetIndex] = useState<number>(1);
   const [activeSort, setActiveSort] = useState<{ key: SortKey; dir: SortDirection } | null>(null);
   const [lockIndexZero, setLockIndexZero] = useState<boolean>(false);
+  const [isExportMenuOpen, setIsExportMenuOpen] = useState<boolean>(false);
+  const [exportSuccess, setExportSuccess] = useState<string | null>(null);
+  const exportMenuRef = useRef<HTMLDivElement | null>(null);
 
   // Sync draft palette when modal opens
   useEffect(() => {
@@ -117,8 +125,22 @@ export const PaletteEditorModal: React.FC<PaletteEditorModalProps> = ({
       }
       setShowUsedOnly(false);
       setActiveSort(null);
+      setIsExportMenuOpen(false);
+      setExportSuccess(null);
     }
   }, [isOpen, palette, initialSelectedIndex]);
+
+  // Close export dropdown on outside click
+  useEffect(() => {
+    if (!isExportMenuOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(e.target as Node)) {
+        setIsExportMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    return () => document.removeEventListener('mousedown', handlePointerDown);
+  }, [isExportMenuOpen]);
 
   // Compute pixel usage counts per index
   const colorCounts = React.useMemo(() => {
@@ -641,16 +663,103 @@ export const PaletteEditorModal: React.FC<PaletteEditorModalProps> = ({
 
         {/* Footer Actions */}
         <div className="bg-slate-950 px-4 py-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
-          <button
-            onClick={() => {
-              handleResetAllDraft();
-              onResetToPreset();
-            }}
-            className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-mono flex items-center gap-1.5 border border-slate-700 transition-colors"
-          >
-            <RotateCcw className="w-3.5 h-3.5" />
-            <span>Reset to Preset Default</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={() => {
+                handleResetAllDraft();
+                onResetToPreset();
+              }}
+              className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-mono flex items-center gap-1.5 border border-slate-700 transition-colors"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset to Preset Default</span>
+            </button>
+
+            {/* Export Palette (.PAL / .GPL) Dropdown */}
+            <div className="relative" ref={exportMenuRef}>
+              <button
+                type="button"
+                onClick={() => setIsExportMenuOpen((prev) => !prev)}
+                className="px-3 py-1.5 bg-blue-600/20 hover:bg-blue-600/35 text-blue-200 rounded-lg text-xs font-mono font-semibold flex items-center gap-1.5 border border-blue-500/40 transition-colors"
+                title="Export the current active palette as .PAL or .GPL"
+              >
+                <Download className="w-3.5 h-3.5 text-blue-300" />
+                <span>{exportSuccess ? `Exported ${exportSuccess}` : 'Export Palette'}</span>
+                <ChevronDown className="w-3.5 h-3.5 opacity-80" />
+              </button>
+
+              {isExportMenuOpen && (
+                <div className="absolute left-0 bottom-full mb-2 w-64 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl overflow-hidden z-50">
+                  <div className="px-3 py-1.5 bg-slate-950 border-b border-slate-800 text-[10px] font-mono uppercase tracking-wider text-slate-400">
+                    Export Active Palette ({draftPalette.length} colors)
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const stem =
+                        baseFilename.replace(/[^a-zA-Z0-9_-]/g, '').toUpperCase() || 'PALETTE';
+                      const palBytes = createVgaPaletteFile(draftPalette);
+                      const blob = new Blob([palBytes as unknown as BlobPart], {
+                        type: 'application/octet-stream',
+                      });
+                      const url = URL.createObjectURL(blob);
+                      const link = document.createElement('a');
+                      link.href = url;
+                      link.download = `${stem}.PAL`;
+                      document.body.appendChild(link);
+                      link.click();
+                      document.body.removeChild(link);
+                      URL.revokeObjectURL(url);
+                      setIsExportMenuOpen(false);
+                      setExportSuccess(`${stem}.PAL`);
+                      setTimeout(() => setExportSuccess(null), 2500);
+                    }}
+                    className="w-full px-3 py-2 text-left hover:bg-slate-800 transition-colors border-b border-slate-800/80"
+                  >
+                    <div className="flex items-center justify-between text-xs font-mono font-bold text-amber-300">
+                      <span>Download .PAL</span>
+                      <span className="text-[10px] text-slate-400 font-normal">768 B</span>
+                    </div>
+                    <div className="text-[10px] font-mono text-slate-400 mt-0.5">
+                      VGA 6-bit DAC binary · DOS / QBasic / GrafX2
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const stem =
+                        baseFilename.replace(/[^a-zA-Z0-9_-]/g, '').toUpperCase() || 'PALETTE';
+                      const gplText = createGimpPaletteFile(
+                        draftPalette,
+                        `${palettePreset.name} (${screenMode.name})`
+                      );
+                      const blob = new Blob([gplText], { type: 'text/plain;charset=utf-8' });
+                      const url = URL.createObjectURL(blob);
+                      const link = document.createElement('a');
+                      link.href = url;
+                      link.download = `${stem}.GPL`;
+                      document.body.appendChild(link);
+                      link.click();
+                      document.body.removeChild(link);
+                      URL.revokeObjectURL(url);
+                      setIsExportMenuOpen(false);
+                      setExportSuccess(`${stem}.GPL`);
+                      setTimeout(() => setExportSuccess(null), 2500);
+                    }}
+                    className="w-full px-3 py-2 text-left hover:bg-slate-800 transition-colors"
+                  >
+                    <div className="flex items-center justify-between text-xs font-mono font-bold text-emerald-300">
+                      <span>Download .GPL</span>
+                      <span className="text-[10px] text-slate-400 font-normal">Text</span>
+                    </div>
+                    <div className="text-[10px] font-mono text-slate-400 mt-0.5">
+                      GIMP Palette · GIMP / Aseprite / Krita
+                    </div>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
 
           <div className="flex items-center space-x-2">
             <button

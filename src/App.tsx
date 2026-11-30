@@ -409,6 +409,7 @@ export default function App() {
         screenMode={selectedScreenMode}
         indexedPixels={ditherResult?.indexedPixels || null}
         initialSelectedIndex={paletteEditorInitialIndex}
+        baseFilename={baseFilename}
         onApplyPalette={(newPalette) => setEditedPaletteColors(newPalette)}
         onResetToPreset={() => setEditedPaletteColors(null)}
       />
