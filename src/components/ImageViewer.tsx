@@ -46,7 +46,7 @@ export const ImageViewer: React.FC<ImageViewerProps> = ({
   const [splitPos, setSplitPos] = useState<number>(50); // percentage
   const [localCrtEffect, setLocalCrtEffect] = useState<boolean>(true);
   const [showGrid, setShowGrid] = useState<boolean>(false);
-  const [hoveredColor, setHoveredColor] = useState<RgbColor | null>(null);
+  const [hoveredColor, setHoveredColor] = useState<{ color: RgbColor; index: number } | null>(null);
 
   const crtEffect = scanlines ?? localCrtEffect;
   const toggleCrtEffect = onToggleScanlines ?? (() => setLocalCrtEffect((v) => !v));
@@ -298,9 +298,12 @@ export const ImageViewer: React.FC<ImageViewerProps> = ({
           <div className="flex items-center space-x-3">
             {hoveredColor && (
               <div className="text-xs font-mono text-amber-300 flex items-center space-x-2">
-                <span>{hoveredColor.name || `RGB(${hoveredColor.r}, ${hoveredColor.g}, ${hoveredColor.b})`}</span>
+                <span>
+                  {hoveredColor.color.name ||
+                    `RGB(${hoveredColor.color.r}, ${hoveredColor.color.g}, ${hoveredColor.color.b})`}
+                </span>
                 <span className="text-slate-400">
-                  • {colorCounts.get(hoveredColor.qbasicIndex ?? -1)?.toLocaleString() || 0} px
+                  • {(colorCounts.get(hoveredColor.index) || 0).toLocaleString()} px
                 </span>
               </div>
             )}
@@ -320,7 +323,7 @@ export const ImageViewer: React.FC<ImageViewerProps> = ({
         {/* Scrollable Color Grid */}
         <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto p-1 bg-slate-900/60 rounded-lg border border-slate-800/80">
           {palette.map((c, idx) => {
-            const count = colorCounts.get(c.qbasicIndex ?? idx) || 0;
+            const count = colorCounts.get(idx) || 0;
             const isUsed = count > 0;
             const hex = `#${c.r.toString(16).padStart(2, '0')}${c.g
               .toString(16)
@@ -330,7 +333,7 @@ export const ImageViewer: React.FC<ImageViewerProps> = ({
               <div
                 key={idx}
                 onClick={() => onOpenPaletteEditor?.(idx)}
-                onMouseEnter={() => setHoveredColor(c)}
+                onMouseEnter={() => setHoveredColor({ color: c, index: idx })}
                 onMouseLeave={() => setHoveredColor(null)}
                 className={`relative group w-5 h-5 rounded cursor-pointer transition-transform hover:scale-125 hover:z-20 border ${
                   isUsed ? 'border-slate-600' : 'border-slate-800 opacity-40'

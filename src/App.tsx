@@ -21,6 +21,7 @@ import { encodeBsave, BsavePackage } from './utils/bsave';
 import { Header } from './components/Header';
 import { ImageControls } from './components/ImageControls';
 import { ImageViewer } from './components/ImageViewer';
+import { ColorHistogram } from './components/ColorHistogram';
 import { HexInspector } from './components/HexInspector';
 import { CodeViewer } from './components/CodeViewer';
 import { DownloadToolbar } from './components/DownloadToolbar';
@@ -328,6 +329,14 @@ export default function App() {
               onOpenPaletteEditor={openPaletteEditor}
               scanlines={scanlines}
               onToggleScanlines={() => setScanlines((prev) => !prev)}
+            />
+
+            {/* Color Frequency Histogram */}
+            <ColorHistogram
+              palette={activePaletteColors}
+              indexedPixels={ditherResult?.indexedPixels || null}
+              screenMode={selectedScreenMode}
+              onOpenPaletteEditor={openPaletteEditor}
             />
 
             {/* Export & Download Bar */}
