@@ -4,8 +4,9 @@ import {
   generateQBasicLoaderCode,
   generateQBasicSaverCode,
   generateQBasicDataCode,
+  generateQBasicPaletteLoaderCode,
 } from '../utils/codeGenerators';
-import { Copy, Check, Download, FileCode, Terminal, HelpCircle } from 'lucide-react';
+import { Copy, Check, Download, FileCode, Terminal, HelpCircle, Palette } from 'lucide-react';
 
 interface CodeViewerProps {
   screenMode: ScreenModeDef;
@@ -22,15 +23,22 @@ export const CodeViewer: React.FC<CodeViewerProps> = ({
   isCustomPalette,
   indexedPixels,
 }) => {
-  const [activeTab, setActiveTab] = useState<'loader' | 'saver' | 'data'>('loader');
+  const [activeTab, setActiveTab] = useState<'loader' | 'saver' | 'palette' | 'data'>('loader');
   const [copied, setCopied] = useState<boolean>(false);
 
   const loaderCode = generateQBasicLoaderCode(screenMode, filename, palette, isCustomPalette);
   const saverCode = generateQBasicSaverCode(screenMode, filename);
+  const paletteLoaderCode = generateQBasicPaletteLoaderCode(screenMode, filename, palette);
   const dataCode = generateQBasicDataCode(screenMode, filename, indexedPixels);
 
   const activeCode =
-    activeTab === 'loader' ? loaderCode : activeTab === 'saver' ? saverCode : dataCode;
+    activeTab === 'loader'
+      ? loaderCode
+      : activeTab === 'saver'
+      ? saverCode
+      : activeTab === 'palette'
+      ? paletteLoaderCode
+      : dataCode;
 
   const handleCopy = () => {
     navigator.clipboard.writeText(activeCode);
@@ -44,6 +52,8 @@ export const CodeViewer: React.FC<CodeViewerProps> = ({
         ? 'LOADER.BAS'
         : activeTab === 'saver'
         ? 'SAVER.BAS'
+        : activeTab === 'palette'
+        ? 'PALETTE.BAS'
         : 'AUTORUN.BAS';
 
     const blob = new Blob([activeCode], { type: 'text/plain;charset=utf-8' });
@@ -84,6 +94,18 @@ export const CodeViewer: React.FC<CodeViewerProps> = ({
           >
             <Terminal className="w-3.5 h-3.5" />
             <span>BSAVE Saver Code (.BAS)</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('palette')}
+            className={`px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 font-medium ${
+              activeTab === 'palette'
+                ? 'bg-[#0000AA] text-yellow-300 shadow-sm border border-blue-400/40'
+                : 'text-slate-300 hover:bg-slate-700/60'
+            }`}
+          >
+            <Palette className="w-3.5 h-3.5" />
+            <span>Palette Loader (.BAS)</span>
           </button>
 
           <button
@@ -132,7 +154,13 @@ export const CodeViewer: React.FC<CodeViewerProps> = ({
                 trimmed.startsWith('BSAVE') ||
                 trimmed.startsWith('DEF SEG') ||
                 trimmed.startsWith('OUT') ||
-                trimmed.startsWith('POKE');
+                trimmed.startsWith('POKE') ||
+                trimmed.startsWith('PALETTE') ||
+                trimmed.startsWith('OPEN') ||
+                trimmed.startsWith('CLOSE') ||
+                trimmed.startsWith('SUB ') ||
+                trimmed.startsWith('END SUB') ||
+                trimmed.startsWith('CALL ');
 
               let lineClass = 'text-slate-100';
               if (isComment) lineClass = 'text-green-300/90 italic';
@@ -166,6 +194,13 @@ export const CodeViewer: React.FC<CodeViewerProps> = ({
                 <>
                   In QBasic, <code className="text-yellow-300 font-mono">BSAVE</code> takes: <code className="text-amber-300 font-mono">BSAVE filename$, offset, length</code>.
                   It writes the 7-byte header (magic 0xFD, segment, offset, length) followed by the raw bytes from memory directly to disk!
+                </>
+              )}
+              {activeTab === 'palette' && (
+                <>
+                  <code className="text-amber-300 font-mono">PALETTE.BAS</code> loads an exported{' '}
+                  <code className="text-amber-300 font-mono">.PAL</code> binary file directly via{' '}
+                  <code className="text-yellow-300 font-mono">OPEN ... FOR BINARY</code> and programs the VGA hardware DAC registers (<code className="text-yellow-300 font-mono">OUT &amp;H3C8</code> / <code className="text-yellow-300 font-mono">PALETTE</code>), with an embedded <code className="text-cyan-300 font-mono">DATA</code> fallback.
                 </>
               )}
               {activeTab === 'data' && (

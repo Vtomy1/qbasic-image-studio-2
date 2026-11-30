@@ -495,3 +495,212 @@ END
 
   return code;
 }
+
+/**
+ * Generates a dedicated QBasic Palette Loader (PALETTE.BAS)
+ * Supports loading external 768-byte .PAL VGA DAC files via BINARY file I/O
+ * as well as applying inline 6-bit RGB palette registers via OUT &H3C8 / PALETTE.
+ */
+export function generateQBasicPaletteLoaderCode(
+  screenMode: ScreenModeDef,
+  filename: string,
+  palette: RgbColor[]
+): string {
+  const bsvFile = filename.toUpperCase();
+  const palFile = bsvFile.replace(/\.BSV$/i, '.PAL');
+  const colorCount = palette.length;
+
+  if (screenMode.id === 'screen13' || screenMode.id === 'qb_array') {
+    let code = `' =====================================================================
+' QBASIC / QUICKBASIC VGA PALETTE LOADER (PALETTE.BAS)
+' Target Mode: ${screenMode.name} (${colorCount} Colors, 6-bit VGA DAC)
+' Loads 768-byte binary .PAL file (${palFile}) via Port &H3C8 / &H3C9
+' =====================================================================
+
+DECLARE SUB LoadVgaPalFile (palPath$)
+DECLARE SUB LoadInlinePalette ()
+
+DEFINT A-Z
+CLS
+SCREEN 13
+
+' Option A: Load external 768-byte .PAL file from disk (recommended)
+CALL LoadVgaPalFile("${palFile}")
+
+' Option B: Uncomment below to apply inline DATA palette with no .PAL file
+' CALL LoadInlinePalette
+
+`;
+
+    if (screenMode.id === 'qb_array') {
+      code += `' BLOAD image array and render with PUT
+DIM img%(32002)
+DEF SEG = VARSEG(img%(0))
+BLOAD "${bsvFile}", VARPTR(img%(0))
+DEF SEG
+PUT (0, 0), img%, PSET
+`;
+    } else {
+      code += `' BLOAD pixel payload into VGA video memory (&HA000)
+DEF SEG = &HA000
+BLOAD "${bsvFile}", 0
+DEF SEG
+`;
+    }
+
+    code += `
+DO: LOOP WHILE INKEY$ = ""
+SCREEN 0: WIDTH 80: CLS
+END
+
+' ---------------------------------------------------------------------
+' SUB: LoadVgaPalFile - Reads 256 x 3 (R,G,B 0-63) bytes into VGA DAC
+' ---------------------------------------------------------------------
+SUB LoadVgaPalFile (palPath$)
+    OPEN palPath$ FOR BINARY AS #1
+    IF LOF(1) < 768 THEN
+        CLOSE #1
+        EXIT SUB
+    END IF
+
+    palBuf$ = SPACE$(768)
+    GET #1, 1, palBuf$
+    CLOSE #1
+
+    OUT &H3C8, 0 ' Start writing DAC registers at color index 0
+    FOR i = 0 TO 255
+        idx = i * 3 + 1
+        r = ASC(MID$(palBuf$, idx, 1))
+        g = ASC(MID$(palBuf$, idx + 1, 1))
+        b = ASC(MID$(palBuf$, idx + 2, 1))
+        OUT &H3C9, r
+        OUT &H3C9, g
+        OUT &H3C9, b
+    NEXT i
+END SUB
+
+' ---------------------------------------------------------------------
+' SUB: LoadInlinePalette - Fallback loader using embedded DATA values
+' ---------------------------------------------------------------------
+SUB LoadInlinePalette
+    RESTORE InlinePalData
+    OUT &H3C8, 0
+    FOR c = 0 TO ${Math.min(255, Math.max(0, colorCount - 1))}
+        READ r, g, b
+        OUT &H3C9, r
+        OUT &H3C9, g
+        OUT &H3C9, b
+    NEXT c
+END SUB
+
+InlinePalData:
+`;
+
+    for (let i = 0; i < Math.min(256, colorCount); i += 8) {
+      const row: string[] = [];
+      for (let j = 0; j < 8 && i + j < Math.min(256, colorCount); j++) {
+        const c = palette[i + j] || { r: 0, g: 0, b: 0 };
+        const r = Math.floor((c.r / 255) * 63);
+        const g = Math.floor((c.g / 255) * 63);
+        const b = Math.floor((c.b / 255) * 63);
+        row.push(`${r},${g},${b}`);
+      }
+      code += `DATA ${row.join(', ')}\n`;
+    }
+
+    return code;
+  }
+
+  // 1-bit, 2-bit, 4-bit modes: PALETTE register loader + DATA triplets + optional .PAL reader
+  const screenNum =
+    screenMode.id === 'screen1'
+      ? 1
+      : screenMode.id === 'screen2'
+      ? 2
+      : screenMode.id === 'screen7'
+      ? 7
+      : screenMode.id === 'screen11'
+      ? 11
+      : 12;
+
+  let code = `' =====================================================================
+' QBASIC / QUICKBASIC PALETTE LOADER (PALETTE.BAS)
+' Target Mode: ${screenMode.name} (${colorCount} Active Indices)
+' Applies 6-bit RGB palette values via QBasic PALETTE statements
+' =====================================================================
+
+DECLARE SUB ApplyActivePalette ()
+DECLARE SUB LoadPalFromFile (palPath$, numColors%)
+
+DEFINT A-Z
+CLS
+SCREEN ${screenNum}
+${screenMode.id === 'screen1' ? 'COLOR 0, 1\n' : ''}
+' Apply the active ${colorCount}-color palette from DATA
+CALL ApplyActivePalette
+
+' Or load from an exported .PAL binary file instead:
+' CALL LoadPalFromFile("${palFile}", ${colorCount})
+
+' Demo: Draw color index swatches on screen to verify palette
+FOR i = 0 TO ${colorCount - 1}
+    LINE (i * 18 + 8, 20)-(i * 18 + 22, 60), i, BF
+    LINE (i * 18 + 8, 20)-(i * 18 + 22, 60), ${colorCount - 1}, B
+NEXT i
+
+LOCATE 10, 2: PRINT "Loaded ${colorCount}-color palette for ${screenMode.name}"
+LOCATE 12, 2: PRINT "Press any key to exit..."
+DO: LOOP WHILE INKEY$ = ""
+SCREEN 0: WIDTH 80: CLS
+END
+
+' ---------------------------------------------------------------------
+' SUB: ApplyActivePalette - Packs 6-bit RGB into QBasic PALETTE long
+' Formula: ColorLong& = B * 65536 + G * 256 + R  (each 0..63)
+' ---------------------------------------------------------------------
+SUB ApplyActivePalette
+    RESTORE ActivePalData
+    FOR i = 0 TO ${colorCount - 1}
+        READ r&, g&, b&
+        packed& = b& * 65536 + g& * 256 + r&
+        PALETTE i, packed&
+    NEXT i
+END SUB
+
+' ---------------------------------------------------------------------
+' SUB: LoadPalFromFile - Reads first numColors% entries from a .PAL file
+' ---------------------------------------------------------------------
+SUB LoadPalFromFile (palPath$, numColors%)
+    OPEN palPath$ FOR BINARY AS #1
+    IF LOF(1) < numColors% * 3 THEN
+        CLOSE #1
+        EXIT SUB
+    END IF
+
+    palBuf$ = SPACE$(numColors% * 3)
+    GET #1, 1, palBuf$
+    CLOSE #1
+
+    FOR i = 0 TO numColors% - 1
+        idx = i * 3 + 1
+        r& = ASC(MID$(palBuf$, idx, 1))
+        g& = ASC(MID$(palBuf$, idx + 1, 1))
+        b& = ASC(MID$(palBuf$, idx + 2, 1))
+        PALETTE i, b& * 65536 + g& * 256 + r&
+    NEXT i
+END SUB
+
+' --- 6-BIT VGA DAC RGB TRIPLETS (0-63 each) ---
+ActivePalData:
+`;
+
+  for (let i = 0; i < colorCount; i++) {
+    const c = palette[i] || { r: 0, g: 0, b: 0 };
+    const r = Math.floor((c.r / 255) * 63);
+    const g = Math.floor((c.g / 255) * 63);
+    const b = Math.floor((c.b / 255) * 63);
+    code += `DATA ${r}, ${g}, ${b} ' Index #${i}: ${c.name || `RGB(${c.r},${c.g},${c.b})`}\n`;
+  }
+
+  return code;
+}
